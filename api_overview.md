@@ -138,7 +138,7 @@ For pixel dimensions version:
 - `image`: A new image with the scale bar added
 - `pixel_length`: The length of the scale bar in pixels
 
-A bar that does not fit is cut at the image edge, with a warning; the lengths returned are then those of the bar as drawn.
+A bar too long for the image is cut at the image edge, with a warning; the lengths returned are then those of the bar that was drawn.
 
 ## Automatic Dimension Calculations
 

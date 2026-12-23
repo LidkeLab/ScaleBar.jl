@@ -54,11 +54,17 @@ using Colors
         @testset "Different pixel sizes" begin
             img = RGB.(fill(0.5, 512, 512))
 
-            for pixel_size in [0.2, 0.5, 1.0, 10.0]
+            for pixel_size in [0.01, 0.1, 1.0, 10.0]
                 result = scalebar(img, pixel_size; physical_length=50.0, units="nm")
 
-                @test result.physical_length == 50.0
-                @test result.pixel_length == round(Int, 50.0 / pixel_size)
+                if pixel_size == 0.01
+                    # 5000 pixels on a 512-pixel image: cut to 512 less the padding of 10
+                    @test result.pixel_length == 502
+                    @test result.physical_length ≈ 5.02
+                else
+                    @test result.pixel_length == round(Int, 50.0 / pixel_size)
+                    @test result.physical_length == 50.0
+                end
                 @test result.units == "nm"
             end
         end
