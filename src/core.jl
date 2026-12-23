@@ -35,6 +35,26 @@ function calculate_bar_dimensions(img, length, width)
 end
 
 """
+    bar_columns(img, position, length_px, padding)
+
+First and last image column of a scale bar, cut at the image edges.
+"""
+function bar_columns(img, position, length_px, padding)
+    img_width = size(img, 2)
+
+    if position in (:br, :tr)
+        col_start = img_width - padding - length_px + 1
+        col_end = img_width - padding
+    else
+        # Without padding the bar starts at the first column
+        col_start = max(1, padding)
+        col_end = col_start + length_px - 1
+    end
+
+    return max(1, col_start), min(img_width, col_end)
+end
+
+"""
     get_bar_coordinates(img, position, length_px, width_px, padding)
 
 Calculate the coordinates for placing a scale bar on an image.
@@ -65,43 +85,37 @@ function get_bar_coordinates(img, position, length_px, width_px, padding)
         throw(ArgumentError("Padding must be non-negative"))
     end
     
-    # Check if scale bar will fit within image dimensions
-    if length_px + 2*padding > img_width || width_px + 2*padding > img_height
-        @warn "Scale bar dimensions ($(length_px)×$(width_px)) plus padding ($(padding)) exceed image dimensions ($(img_width)×$(img_height))"
-    end
-    
-    # Calculate coordinates based on position
+    # Calculate coordinates based on position; columns are already within image bounds
+    col_start, col_end = bar_columns(img, position, length_px, padding)
     if position == :br
         # Bottom right
         row_start = img_height - padding - width_px + 1
         row_end = img_height - padding
-        col_start = img_width - padding - length_px + 1
-        col_end = img_width - padding
     elseif position == :bl
         # Bottom left
         row_start = img_height - padding - width_px + 1
         row_end = img_height - padding
-        col_start = padding
-        col_end = padding + length_px - 1
     elseif position == :tr
         # Top right
         row_start = padding
         row_end = padding + width_px - 1
-        col_start = img_width - padding - length_px + 1
-        col_end = img_width - padding
     elseif position == :tl
         # Top left
         row_start = padding
         row_end = padding + width_px - 1
-        col_start = padding
-        col_end = padding + length_px - 1
     end
     
-    # Ensure coordinates are within image bounds
+    # Ensure rows are within image bounds
     row_start = max(1, row_start)
     row_end = min(img_height, row_end)
-    col_start = max(1, col_start)
-    col_end = min(img_width, col_end)
+    
+    # Warn if the scale bar with its padding does not fit within image dimensions
+    if length_px + 2*padding > img_width || width_px + 2*padding > img_height
+        drawn_length = col_end - col_start + 1
+        cut = 0 < drawn_length < length_px && row_start <= row_end
+        @warn "Scale bar dimensions ($(length_px)×$(width_px)) plus padding ($(padding)) exceed image dimensions ($(img_width)×$(img_height))" *
+              (cut ? "; the bar was cut to a length of $(drawn_length) pixels" : "")
+    end
     
     # Verify that valid rectangle can be created
     if row_end < row_start || col_end < col_start

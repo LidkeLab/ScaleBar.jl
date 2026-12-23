@@ -178,7 +178,8 @@ scalebar(img;
    - `physical_length`: The physical length of the scale bar (for physical units version)
    - `pixel_length`: The length of the scale bar in pixels
    - `units`: The units of the physical length (for physical units version)
-4. You can use destructuring to extract the fields you need: `(; image, physical_length) = scalebar(...)`
-5. Auto-calculated lengths are designed to be ~10% of the image width and rounded to a "nice" value
-6. Choose contrasting colors for better visibility (white on dark backgrounds, black on light)
+4. A bar too long for the image is cut at the image edge, with a warning; the lengths returned are then those of the bar that was drawn
+5. You can use destructuring to extract the fields you need: `(; image, physical_length) = scalebar(...)`
+6. Auto-calculated lengths are designed to be ~10% of the image width and rounded to a "nice" value
+7. Choose contrasting colors for better visibility (white on dark backgrounds, black on light)
 

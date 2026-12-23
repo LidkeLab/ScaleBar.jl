@@ -133,8 +133,9 @@ using Colors
             img = RGB.(fill(0.5, 512, 512))
             result = scalebar(img, 0.001; physical_length=1.0, units="nm")
 
-            @test result.pixel_length == 1000  # 1.0 / 0.001
-            @test result.physical_length == 1.0
+            # 1000 pixels on a 512-pixel image: cut to 512 less the padding of 10
+            @test result.pixel_length == 502
+            @test result.physical_length ≈ 0.502
         end
 
         @testset "Very large pixel size" begin
@@ -181,6 +182,48 @@ using Colors
 
             # 80 pixels + 2*20 padding = 120 > 100
             @test_logs (:warn,) scalebar!(img, 80; padding=20, position=:br)
+        end
+
+        # Length of the bar measured in the image: columns holding at least one bar pixel
+        drawn_length(img) = count(any(img .== RGB(1.0, 1.0, 1.0); dims=1))
+
+        @testset "Reported length is the drawn length ($pos, padding $padding)" for
+                pos in (:br, :bl, :tr, :tl), padding in (0, 1, 10)
+            img = RGB.(fill(0.5, 100, 100))
+            # On the left the bar starts at column `padding`, or at column 1 without padding
+            room = pos in (:br, :tr) ? 100 - padding : 101 - max(1, padding)
+            warning = Regex("cut to a length of $room pixels")
+
+            # Longer than the image
+            result = @test_logs (:warn, warning) scalebar(img; length=150, width=5, position=pos, padding=padding)
+            @test result.pixel_length == drawn_length(result.image) == room
+
+            result = @test_logs (:warn, warning) scalebar(img, 0.02;
+                physical_length=5, width=5, position=pos, padding=padding)
+            @test result.pixel_length == drawn_length(result.image) == room
+            @test result.physical_length ≈ 0.02 * room
+
+            # Fits: drawn and reported at the length asked for, in the type asked for
+            result = @test_logs scalebar(img; length=Int32(50), position=pos, padding=padding)
+            @test result.pixel_length === Int32(50)
+            @test drawn_length(result.image) == 50
+
+            result = @test_logs scalebar(img, 0.02; physical_length=1, position=pos, padding=padding)
+            @test result.pixel_length == drawn_length(result.image) == 50
+            @test result.physical_length === 1
+        end
+
+        @testset "Warning names a cut length only for a bar that was cut and drawn" begin
+            # 85 pixels + 10 padding fits on one side; only the far margin is short
+            img = RGB.(fill(0.5, 100, 100))
+            result = @test_logs (:warn, r"exceed image dimensions \(100×100\)$") scalebar(img; length=85, position=:br)
+            @test result.pixel_length == drawn_length(result.image) == 85
+
+            # No room for any bar
+            img = RGB.(fill(0.5, 10, 10))
+            @test_logs (:warn, r"exceed image dimensions \(10×10\)$") begin
+                @test_throws ErrorException scalebar(img; length=20)
+            end
         end
     end
 

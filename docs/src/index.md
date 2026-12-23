@@ -114,6 +114,8 @@ pixel_length = result.pixel_length          # The length of the scale bar in pix
 (; image, physical_length, pixel_length, units) = scalebar(img, 0.1, units="μm")
 ```
 
+A bar too long for the image is cut at the image edge, with a warning; the lengths returned are then those of the bar that was drawn.
+
 ## API Documentation
 
 For a comprehensive overview of the API, use the help mode on `api_overview`:

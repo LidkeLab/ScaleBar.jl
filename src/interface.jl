@@ -16,7 +16,8 @@ Add a scale bar to an image in-place, using physical units.
     units::String : Units for the physical length (e.g., "nm", "μm"), default: ""
 
 # Returns
-    Nothing, modifies img in-place
+    Nothing, modifies img in-place. A bar too long for the image is cut at the image edge, and
+    a warning gives the length that was drawn, in pixels.
 
 # Examples
 ```julia
@@ -90,7 +91,8 @@ Add a scale bar to an image in-place, specifying dimensions in pixels.
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`
 
 # Returns
-    Nothing, modifies img in-place
+    Nothing, modifies img in-place. A bar too long for the image is cut at the image edge, and
+    a warning gives the length that was drawn, in pixels.
 
 # Examples
 ```julia
@@ -163,6 +165,10 @@ Create a new image with a scale bar, using physical units.
     - pixel_length: The length of the scale bar in pixels
     - units: The units of the physical length
 
+The bar is drawn to the nearest whole pixel. A bar too long for the image is cut at the image
+edge, with a warning; `pixel_length` and `physical_length` are then the length that was drawn,
+not the length asked for.
+
 # Examples
 ```julia
 using Colors, ScaleBar
@@ -226,6 +232,13 @@ function scalebar(
         units=units
     )
     
+    # A bar cut at the image edge is reported at the length that was drawn
+    col_start, col_end = bar_columns(img, position, bar_pixel_length, padding)
+    if col_end - col_start + 1 < bar_pixel_length
+        bar_pixel_length = col_end - col_start + 1
+        bar_physical_length = bar_pixel_length * pixel_size
+    end
+    
     # Return a named tuple with the image and scale bar info
     return (
         image = img_copy, 
@@ -254,6 +267,9 @@ Create a new image with a scale bar, specifying dimensions in pixels.
     A named tuple containing:
     - image: A new image with the scale bar added
     - pixel_length: The length of the scale bar in pixels
+
+A bar too long for the image is cut at the image edge, with a warning; `pixel_length` is then
+the length that was drawn, not the length asked for.
 
 # Examples
 ```julia
@@ -306,6 +322,12 @@ function scalebar(
         padding=padding,
         color=color
     )
+    
+    # A bar cut at the image edge is reported at the length that was drawn
+    col_start, col_end = bar_columns(img, position, bar_pixel_length, padding)
+    if col_end - col_start + 1 < bar_pixel_length
+        bar_pixel_length = col_end - col_start + 1
+    end
     
     # Return a named tuple with the image and scale bar info
     return (
