@@ -65,11 +65,6 @@ function get_bar_coordinates(img, position, length_px, width_px, padding)
         throw(ArgumentError("Padding must be non-negative"))
     end
     
-    # Check if scale bar will fit within image dimensions
-    if length_px + 2*padding > img_width || width_px + 2*padding > img_height
-        @warn "Scale bar dimensions ($(length_px)×$(width_px)) plus padding ($(padding)) exceed image dimensions ($(img_width)×$(img_height))"
-    end
-    
     # Calculate coordinates based on position
     if position == :br
         # Bottom right
@@ -81,20 +76,20 @@ function get_bar_coordinates(img, position, length_px, width_px, padding)
         # Bottom left
         row_start = img_height - padding - width_px + 1
         row_end = img_height - padding
-        col_start = padding
-        col_end = padding + length_px - 1
+        col_start = max(1, padding)
+        col_end = col_start + length_px - 1
     elseif position == :tr
         # Top right
-        row_start = padding
-        row_end = padding + width_px - 1
+        row_start = max(1, padding)
+        row_end = row_start + width_px - 1
         col_start = img_width - padding - length_px + 1
         col_end = img_width - padding
     elseif position == :tl
         # Top left
-        row_start = padding
-        row_end = padding + width_px - 1
-        col_start = padding
-        col_end = padding + length_px - 1
+        row_start = max(1, padding)
+        row_end = row_start + width_px - 1
+        col_start = max(1, padding)
+        col_end = col_start + length_px - 1
     end
     
     # Ensure coordinates are within image bounds
@@ -102,6 +97,15 @@ function get_bar_coordinates(img, position, length_px, width_px, padding)
     row_end = min(img_height, row_end)
     col_start = max(1, col_start)
     col_end = min(img_width, col_end)
+    
+    # Warn if the scale bar with its padding does not fit within the image dimensions
+    if length_px + 2*padding > img_width || width_px + 2*padding > img_height
+        drawn_length = max(0, col_end - col_start + 1)
+        drawn_width = max(0, row_end - row_start + 1)
+        cut = drawn_length < length_px || drawn_width < width_px
+        @warn "Scale bar dimensions ($(length_px)×$(width_px)) plus padding ($(padding)) exceed image dimensions ($(img_width)×$(img_height))" *
+              (cut ? "; the bar was cut to $(drawn_length)×$(drawn_width)" : "")
+    end
     
     # Verify that valid rectangle can be created
     if row_end < row_start || col_end < col_start
@@ -180,4 +184,40 @@ function draw_bar!(img::AbstractArray{<:Real}, coords, color)
     img[row_start:row_end, col_start:col_end] .= value
     
     return nothing
+end
+
+"""
+    physical_to_pixels(pixel_size, physical_length)
+
+Length of a scale bar in whole pixels. Both arguments must be positive.
+"""
+function physical_to_pixels(pixel_size, physical_length)
+    if pixel_size <= 0
+        throw(ArgumentError("pixel_size must be positive"))
+    end
+
+    if physical_length <= 0
+        throw(ArgumentError("physical_length must be positive"))
+    end
+
+    return round(Int, physical_length / pixel_size)
+end
+
+"""
+    add_bar!(img, length_px, position, width, padding, color)
+
+Draw a scale bar in place and return the length that was drawn in pixels, which is shorter
+than `length_px` when the bar is cut at the image edge.
+"""
+function add_bar!(img, length_px, position, width, padding, color)
+    if length_px <= 0
+        throw(ArgumentError("length must be positive"))
+    end
+
+    length_px, width_px = calculate_bar_dimensions(img, length_px, width)
+    coords = get_bar_coordinates(img, position, length_px, width_px, padding)
+    draw_bar!(img, coords, color)
+
+    _, _, col_start, col_end = coords
+    return col_end - col_start + 1
 end

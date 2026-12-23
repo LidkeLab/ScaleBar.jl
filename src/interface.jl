@@ -16,7 +16,8 @@ Add a scale bar to an image in-place, using physical units.
     units::String : Units for the physical length (e.g., "nm", "μm"), default: ""
 
 # Returns
-    Nothing, modifies img in-place
+    Nothing, modifies img in-place. A bar that does not fit is cut at the image edge, and a
+    warning gives the length that was drawn.
 
 # Examples
 ```julia
@@ -39,38 +40,9 @@ function scalebar!(
     color::Symbol = :white,
     units::String = ""
 )
-    # Validate inputs
-    if pixel_size <= 0
-        throw(ArgumentError("pixel_size must be positive"))
-    end
-    
-    if physical_length <= 0
-        throw(ArgumentError("physical_length must be positive"))
-    end
-    
-    if !(position in [:br, :bl, :tr, :tl])
-        throw(ArgumentError("Position must be one of :br, :bl, :tr, :tl"))
-    end
-    
-    # Calculate length in pixels
-    length_px = round(Int, physical_length / pixel_size)
-    
-    # Calculate bar width
-    if isnothing(width)
-        # Width is 20% of the length by default, rounded to nearest odd number for symmetry
-        width_px = max(3, round(Int, 0.2 * length_px))
-        # Ensure odd number for symmetric appearance
-        width_px = width_px % 2 == 0 ? width_px + 1 : width_px
-    else
-        width_px = Int(width)
-    end
-    
-    # Get coordinates for the scale bar
-    coords = get_bar_coordinates(img, position, length_px, width_px, padding)
-    
-    # Draw the scale bar
-    draw_bar!(img, coords, color)
-    
+    length_px = physical_to_pixels(pixel_size, physical_length)
+    add_bar!(img, length_px, position, width, padding, color)
+
     return nothing
 end
 
@@ -90,7 +62,8 @@ Add a scale bar to an image in-place, specifying dimensions in pixels.
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`
 
 # Returns
-    Nothing, modifies img in-place
+    Nothing, modifies img in-place. A bar that does not fit is cut at the image edge, and a
+    warning gives the length that was drawn.
 
 # Examples
 ```julia
@@ -111,31 +84,8 @@ function scalebar!(
     padding::Integer = 10,
     color::Symbol = :white
 )
-    # Validate inputs
-    if length <= 0
-        throw(ArgumentError("length must be positive"))
-    end
-    
-    if !(position in [:br, :bl, :tr, :tl])
-        throw(ArgumentError("Position must be one of :br, :bl, :tr, :tl"))
-    end
-    
-    # Calculate bar width (length is explicit)
-    if isnothing(width)
-        # Width is 20% of the length by default, rounded to nearest odd number for symmetry
-        width_px = max(3, round(Int, 0.2 * length))
-        # Ensure odd number for symmetric appearance
-        width_px = width_px % 2 == 0 ? width_px + 1 : width_px
-    else
-        width_px = Int(width)
-    end
-    
-    # Get coordinates for the scale bar
-    coords = get_bar_coordinates(img, position, length, width_px, padding)
-    
-    # Draw the scale bar
-    draw_bar!(img, coords, color)
-    
+    add_bar!(img, length, position, width, padding, color)
+
     return nothing
 end
 
@@ -159,9 +109,12 @@ Create a new image with a scale bar, using physical units.
 # Returns
     A named tuple containing:
     - image: A new image with the scale bar added
-    - physical_length: The physical length of the scale bar
-    - pixel_length: The length of the scale bar in pixels
+    - physical_length: The physical length of the scale bar as drawn (see below)
+    - pixel_length: The length of the scale bar as drawn, in pixels
     - units: The units of the physical length
+
+A bar that does not fit is cut at the image edge, with a warning. `pixel_length` and
+`physical_length` are then the length that was drawn, not the length asked for.
 
 # Examples
 ```julia
@@ -211,21 +164,15 @@ function scalebar(
         bar_physical_length = round(bar_physical_length / magnitude) * magnitude
     end
     
-    # Calculate length in pixels
-    bar_pixel_length = round(Int, bar_physical_length / pixel_size)
-    
     # Add the scale bar to the copy
-    scalebar!(
-        img_copy,
-        pixel_size,
-        bar_physical_length;
-        position=position,
-        width=width,
-        padding=padding,
-        color=color,
-        units=units
-    )
-    
+    requested_px = physical_to_pixels(pixel_size, bar_physical_length)
+    bar_pixel_length = add_bar!(img_copy, requested_px, position, width, padding, color)
+
+    # A bar cut at the image edge is reported at the length that was drawn
+    if bar_pixel_length != requested_px
+        bar_physical_length = bar_pixel_length * pixel_size
+    end
+
     # Return a named tuple with the image and scale bar info
     return (
         image = img_copy, 
@@ -253,7 +200,10 @@ Create a new image with a scale bar, specifying dimensions in pixels.
 # Returns
     A named tuple containing:
     - image: A new image with the scale bar added
-    - pixel_length: The length of the scale bar in pixels
+    - pixel_length: The length of the scale bar as drawn, in pixels
+
+A bar that does not fit is cut at the image edge, with a warning. `pixel_length` is then the
+length that was drawn, not the length asked for.
 
 # Examples
 ```julia
@@ -297,16 +247,9 @@ function scalebar(
         bar_pixel_length = 5 * round(Int, bar_pixel_length / 5)
     end
     
-    # Add the scale bar to the copy
-    scalebar!(
-        img_copy,
-        bar_pixel_length;
-        position=position,
-        width=width,
-        padding=padding,
-        color=color
-    )
-    
+    # Add the scale bar to the copy; a bar cut at the image edge is reported at the length drawn
+    bar_pixel_length = add_bar!(img_copy, bar_pixel_length, position, width, padding, color)
+
     # Return a named tuple with the image and scale bar info
     return (
         image = img_copy, 

@@ -138,6 +138,8 @@ For pixel dimensions version:
 - `image`: A new image with the scale bar added
 - `pixel_length`: The length of the scale bar in pixels
 
+A bar that does not fit is cut at the image edge, with a warning; the lengths returned are then those of the bar as drawn.
+
 ## Automatic Dimension Calculations
 
 When dimensions are not explicitly provided, ScaleBar.jl uses smart defaults:
