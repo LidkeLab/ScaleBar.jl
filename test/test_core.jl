@@ -268,10 +268,11 @@ using Colors
             img = fill(UInt8(128), 512, 512)
             coords = (10, 29, 10, 109)
 
-            # White should use max value (255)
+            # White is the brightest value of the array, not the largest possible
+            img[1, 1] = UInt8(200)
             ScaleBar.draw_bar!(img, coords, :white)
             for i in 10:29, j in 10:109
-                @test img[i, j] == UInt8(128)  # Uses max value in array, not max possible
+                @test img[i, j] == UInt8(200)
             end
 
             # Black should be 0

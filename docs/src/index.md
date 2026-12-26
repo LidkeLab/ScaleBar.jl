@@ -63,16 +63,16 @@ img_gray = Gray.(fill(0.5, 512, 512))
 scalebar!(img_gray, 0.1, 10; units="μm")
 ```
 
-### Float64 Arrays with Values > 1.0
+### Arrays of Numbers
 
-For Float64 arrays with values greater than 1.0, the scale bar is added using the maximum value:
+In an array of numbers from 0 to 1, a white bar is 1 and a black bar is 0. In any other array of numbers, a white bar takes the largest finite value and a black bar the smallest, so the bar is the brightest or darkest part of the image. If such an array holds one value only, white is at least 1 and black at most 0.
 
 ```julia
-# Float64 array with values > 1.0
-img_float = rand(512, 512) * 100.0  # Values between 0 and 100
+# Float64 array with values between 0 and 100
+img_float = rand(512, 512) * 100.0
 scalebar!(img_float, 0.1, 10; units="μm")
-# Scale bar will be drawn with the maximum value in the array
-# When saving to images, normalize to [0,1] range (e.g., img ./= maximum(img))
+# The bar has the value maximum(img_float)
+# When saving to images, normalize to [0,1] range (e.g., img_float ./= maximum(img_float))
 ```
 
 ## Positioning
@@ -101,9 +101,9 @@ The non-mutating `scalebar` function returns more than just the image - it provi
 # With physical units
 result = scalebar(img, 0.1; units="μm")
 img_with_bar = result.image                 # The new image with a scale bar
-physical_length = result.physical_length    # The physical length of the scale bar
+physical_length = result.physical_length    # The physical length of the bar that was drawn
 pixel_length = result.pixel_length          # The length in pixels
-units = result.units                        # The units used
+units = result.units                        # The units given
 
 # With pixel dimensions
 result = scalebar(img; length=50)
@@ -111,10 +111,12 @@ img_with_bar = result.image                 # The new image with a scale bar
 pixel_length = result.pixel_length          # The length of the scale bar in pixels
 
 # You can also use destructuring syntax
-(; image, physical_length, pixel_length, units) = scalebar(img, 0.1, units="μm")
+(; image, physical_length, pixel_length, units) = scalebar(img, 0.1; units="μm")
 ```
 
-A bar too long for the image is cut at the image edge, with a warning; the lengths returned are then those of the bar that was drawn.
+The bar is drawn in whole pixels, so its physical length can differ from the one asked for: 1 μm at 0.65 μm per pixel is drawn as 2 pixels, 1.3 μm. The lengths returned are those of the bar that was drawn, so use them to label it. A difference of more than 5% gives a warning. A bar too long for the image is cut at the image edge, also with a warning.
+
+`units` names the unit of the pixel size and the physical length and is returned with the result. Nothing is converted, and no text is drawn on the image.
 
 ## API Documentation
 

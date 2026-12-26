@@ -54,6 +54,39 @@ function bar_columns(img, position, length_px, padding)
     return max(1, col_start), min(img_width, col_end)
 end
 
+# A length without floating-point noise: 23 pixels of 1.3 are 29.9, not 29.900000000000002
+tidy(x::Real) = x
+tidy(x::AbstractFloat) = round(x; sigdigits=12)
+
+"""
+    physical_bar_length(length_px, pixel_size, wanted)
+
+Physical length of a bar of `length_px` pixels. This is `wanted` as it was given when the two
+agree to one part in a million.
+"""
+function physical_bar_length(length_px, pixel_size, wanted)
+    same = isapprox(length_px * Float64(pixel_size), Float64(wanted); rtol=1e-6)
+    return same ? wanted : tidy(length_px * pixel_size)
+end
+
+"""
+    warn_if_rounded(length_px, pixel_size, wanted, units)
+
+Warn when a bar of `length_px` whole pixels is more than 5% longer or shorter than `wanted`.
+"""
+function warn_if_rounded(length_px, pixel_size, wanted, units)
+    drawn = length_px * Float64(pixel_size)
+    off = drawn / Float64(wanted) - 1
+    # The margin keeps a bar that is exactly 5% off from warning through floating-point error
+    abs(off) > 0.05 + 1e-6 || return nothing
+    
+    unit = isempty(units) ? "" : " " * units
+    @warn "The scale bar is $(round(drawn; sigdigits=4))$unit long, $(round(Int, 100 * abs(off)))% " *
+          "$(off > 0 ? "longer" : "shorter") than the $(tidy(wanted))$unit asked for: it is drawn in whole " *
+          "pixels, here $length_px of $(tidy(pixel_size))$unit"
+    return nothing
+end
+
 """
     get_bar_coordinates(img, position, length_px, width_px, padding)
 
@@ -125,6 +158,10 @@ function get_bar_coordinates(img, position, length_px, width_px, padding)
     return row_start, row_end, col_start, col_end
 end
 
+# White is 1, or the largest value of a type that cannot hold 1, such as signed 16-bit pixels
+full_white(::Type) = 1.0
+full_white(::Type{T}) where {T<:FixedPoint} = min(1.0, Float64(typemax(T)))
+
 """
     draw_bar!(img, coords, color)
 
@@ -141,27 +178,53 @@ Draw a scale bar on an image at the specified coordinates.
 function draw_bar!(img::AbstractArray{<:Colorant}, coords, color)
     row_start, row_end, col_start, col_end = coords
     
-    # Convert symbol to RGB value
     if color == :white
-        rgb_value = RGB(1.0, 1.0, 1.0)
+        level = full_white(eltype(eltype(img)))
     elseif color == :black
-        rgb_value = RGB(0.0, 0.0, 0.0)
+        level = 0.0
     else
         throw(ArgumentError("Unsupported color: $color. Supported colors are :white and :black"))
     end
     
+    # Gray pixels take a gray value: the gray of RGB(1.0, 1.0, 1.0) comes out just above 1,
+    # which the pixel types of image files cannot hold
+    isgray = eltype(img) <: Union{AbstractGray, TransparentGray}
+    value = isgray ? Gray(level) : RGB(level, level, level)
+    
     # Draw the scale bar
-    img[row_start:row_end, col_start:col_end] .= rgb_value
+    img[row_start:row_end, col_start:col_end] .= value
     
     return nothing
 end
 
 """
+    bar_value(img, color)
+
+Value of a white or black bar in a numeric array: 1 or 0 when the finite values lie from 0 to 1,
+else the largest or smallest finite value. An array of one value beyond that range has no
+brightest and darkest; there white is at least 1 and black at most 0.
+"""
+function bar_value(img, color)
+    # Reductions, as arrays on a GPU do not allow a loop over their elements
+    darkest = minimum(x -> isfinite(x) ? x : typemax(x), img)
+    brightest = maximum(x -> isfinite(x) ? x : typemin(x), img)
+    
+    # Also true without any finite value, when darkest is Inf and brightest -Inf
+    if darkest >= 0 && brightest <= 1
+        return color == :white ? full_white(typeof(brightest)) : 0.0
+    elseif darkest == brightest
+        return color == :white ? max(brightest, full_white(typeof(brightest))) : min(darkest, zero(darkest))
+    else
+        return color == :white ? brightest : darkest
+    end
+end
+
+"""
     draw_bar!(img, coords, color)
 
-Draw a scale bar on a numeric array at the specified coordinates.
-For numeric arrays (Float64, etc.), uses 1.0 for white and 0.0 for black.
-If the array has values > 1.0, uses the maximum value for white.
+Draw a scale bar on a numeric array at the specified coordinates. In an array of values from 0
+to 1, white is 1 and black is 0. In any other array, white is the largest finite value and black
+the smallest; if it holds one value only, white is at least 1 and black at most 0.
 
 # Arguments
     img::AbstractArray{<:Real} : Input image (numeric array)
@@ -174,21 +237,11 @@ If the array has values > 1.0, uses the maximum value for white.
 function draw_bar!(img::AbstractArray{<:Real}, coords, color)
     row_start, row_end, col_start, col_end = coords
     
-    # Find the maximum value in the array for scaling
-    max_val = maximum(img)
-    
-    # Convert symbol to numeric value, using max_val for white if values > 1.0
-    if color == :white
-        if max_val > 1.0
-            value = max_val
-        else
-            value = 1.0
-        end
-    elseif color == :black
-        value = 0.0
-    else
+    if !(color in (:white, :black))
         throw(ArgumentError("Unsupported color: $color. Supported colors are :white and :black"))
     end
+    
+    value = bar_value(img, color)
     
     # Draw the scale bar
     img[row_start:row_end, col_start:col_end] .= value
