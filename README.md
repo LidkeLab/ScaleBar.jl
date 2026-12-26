@@ -182,6 +182,6 @@ scalebar(img;
 5. A bar too long for the image is cut at the image edge, with a warning; the lengths returned are then those of the bar that was drawn
 6. You can use destructuring to extract the fields you need: `(; image, physical_length) = scalebar(...)`
 7. Auto-calculated lengths are ~10% of the image width: in physical units the whole pixels nearest to a one-digit length, in pixels a multiple of 5. In pixels, an image of 25 pixels or fewer across needs an explicit `length`
-8. In arrays of numbers, white is the largest finite value of the array and black the smallest; in an array of one value, white is at least 1 and black at most 0. In images of gray or color pixels they are full white and full black
+8. In an array of numbers from 0 to 1, white is 1 and black is 0. In any other array of numbers, white is the largest finite value and black the smallest; if it holds one value only, white is at least 1 and black at most 0. In images of gray or color pixels they are full white and full black
 9. Choose contrasting colors for better visibility (white on dark backgrounds, black on light)
 

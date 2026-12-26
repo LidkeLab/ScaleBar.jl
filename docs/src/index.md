@@ -65,7 +65,7 @@ scalebar!(img_gray, 0.1, 10; units="μm")
 
 ### Arrays of Numbers
 
-In an array of numbers, a white bar takes the largest finite value of the array and a black bar the smallest, so the bar is the brightest or darkest part of the image whatever its range. In an array of one value, white is at least 1 and black at most 0.
+In an array of numbers from 0 to 1, a white bar is 1 and a black bar is 0. In any other array of numbers, a white bar takes the largest finite value and a black bar the smallest, so the bar is the brightest or darkest part of the image. If such an array holds one value only, white is at least 1 and black at most 0.
 
 ```julia
 # Float64 array with values between 0 and 100

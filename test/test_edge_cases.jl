@@ -302,9 +302,12 @@ using Colors
         ramp = collect(reshape(range(0, 1; length=100 * 200), 100, 200))
         bar(img; kw...) = scalebar(img; length=20, kw...).image[88, 185]
 
-        for img in (ramp, 1000 .+ 100 .* ramp, 1e-4 .* ramp, -6 .+ 3 .* ramp, Float32.(ramp),
-                    round.(Int, 1000 .* ramp), round.(UInt16, 100 .+ 1000 .* ramp))
-            lo, hi = extrema(img)
+        # From 0 to 1 white is 1 and black is 0, however dim the image; beyond, its own extremes
+        unit = (ramp, 0.2 .+ 0.1 .* ramp, 1e-4 .* ramp, Float32.(0.5 .* ramp))
+        beyond = (1000 .+ 100 .* ramp, -6 .+ 3 .* ramp, 1.5 .* ramp, 0.5 .- ramp, Float32.(0.5 .+ ramp),
+                  round.(Int, 1000 .* ramp), round.(UInt16, 100 .+ 1000 .* ramp))
+        for img in (unit..., beyond...)
+            lo, hi = any(i -> i === img, unit) ? (zero(eltype(img)), one(eltype(img))) : extrema(img)
             @test bar(img) === hi
             @test bar(img; color=:black) === lo
 
@@ -315,7 +318,7 @@ using Colors
             @test bar(img; color=:black) === lo
         end
 
-        # An array of one value has no brightest or darkest: the bar still shows where it can
+        # One value, or none that is finite
         for (value, white, black) in ((0.0, 1.0, 0.0), (0.5, 1.0, 0.0), (100.0, 100.0, 0.0), (-5.0, 1.0, -5.0), (NaN, 1.0, 0.0))
             @test bar(fill(value, 100, 200)) === white
             @test bar(fill(value, 100, 200); color=:black) === black
@@ -325,8 +328,8 @@ using Colors
         @test bar(trues(100, 200); color=:black) === false
 
         # Arrays that allow no loop over their elements, as on a GPU
-        for (color, value) in ((:white, 1.0), (:black, 0.0))
-            img = NoScalarRead(copy(ramp))
+        for (color, value) in ((:white, 2.0), (:black, -1.0))
+            img = NoScalarRead(3 .* ramp .- 1)
             scalebar!(img, 20; color=color)
             @test img.data[88, 185] === value
         end

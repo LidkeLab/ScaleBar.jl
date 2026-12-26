@@ -13,8 +13,8 @@ Add a scale bar to an image in-place, using physical units.
     width::Integer : Width of the scale bar in pixels, default: auto-calculated
     padding::Integer : Padding from the edge of the image in pixels, default: 10
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`. In an
-        array of numbers these are the largest and the smallest finite value of the array; in an
-        array of one value, white is at least 1 and black at most 0
+        array of numbers from 0 to 1 these are 1 and 0, in any other array of numbers its
+        largest and smallest finite value
     units::String : Name of the unit of `pixel_size` and `physical_length` (e.g., "nm", "μm"), used
         in warnings, default: "". Both lengths must be in this unit: nothing is converted
 
@@ -99,8 +99,8 @@ Add a scale bar to an image in-place, specifying dimensions in pixels.
     width::Integer : Width of the scale bar in pixels, default: auto-calculated
     padding::Integer : Padding from the edge of the image in pixels, default: 10
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`. In an
-        array of numbers these are the largest and the smallest finite value of the array; in an
-        array of one value, white is at least 1 and black at most 0
+        array of numbers from 0 to 1 these are 1 and 0, in any other array of numbers its
+        largest and smallest finite value
 
 # Returns
     Nothing, modifies img in-place. A bar too long for the image is cut at the image edge, and
@@ -168,8 +168,8 @@ Create a new image with a scale bar, using physical units.
     width::Union{Integer, Nothing} : Width of the scale bar in pixels, default: auto-calculated
     padding::Integer : Padding from the edge of the image in pixels, default: 10
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`. In an
-        array of numbers these are the largest and the smallest finite value of the array; in an
-        array of one value, white is at least 1 and black at most 0
+        array of numbers from 0 to 1 these are 1 and 0, in any other array of numbers its
+        largest and smallest finite value
     units::String : Name of the unit of `pixel_size` and `physical_length` (e.g., "nm", "μm"),
         returned with the result, default: "". Both lengths must be in this unit: nothing is
         converted, and no text is drawn on the image
@@ -279,8 +279,8 @@ Create a new image with a scale bar, specifying dimensions in pixels.
     width::Union{Integer, Nothing} : Width of the scale bar in pixels, default: auto-calculated
     padding::Integer : Padding from the edge of the image in pixels, default: 10
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`. In an
-        array of numbers these are the largest and the smallest finite value of the array; in an
-        array of one value, white is at least 1 and black at most 0
+        array of numbers from 0 to 1 these are 1 and 0, in any other array of numbers its
+        largest and smallest finite value
 
 # Returns
     A named tuple containing:

@@ -200,30 +200,31 @@ end
 """
     bar_value(img, color)
 
-Value of a white or black bar in a numeric array: the largest or smallest finite value. An array
-of one value has no brightest and darkest; there white is at least 1 and black at most 0, and
-without any finite value they are 1 and 0.
+Value of a white or black bar in a numeric array: 1 or 0 when the finite values lie from 0 to 1,
+else the largest or smallest finite value. An array of one value beyond that range has no
+brightest and darkest; there white is at least 1 and black at most 0.
 """
 function bar_value(img, color)
     # Reductions, as arrays on a GPU do not allow a loop over their elements
     darkest = minimum(x -> isfinite(x) ? x : typemax(x), img)
     brightest = maximum(x -> isfinite(x) ? x : typemin(x), img)
     
-    if darkest < brightest
-        return color == :white ? brightest : darkest
+    # Also true without any finite value, when darkest is Inf and brightest -Inf
+    if darkest >= 0 && brightest <= 1
+        return color == :white ? full_white(typeof(brightest)) : 0.0
     elseif darkest == brightest
         return color == :white ? max(brightest, full_white(typeof(brightest))) : min(darkest, zero(darkest))
     else
-        return color == :white ? 1.0 : 0.0
+        return color == :white ? brightest : darkest
     end
 end
 
 """
     draw_bar!(img, coords, color)
 
-Draw a scale bar on a numeric array at the specified coordinates. White is the largest finite
-value of the array and black the smallest, so the bar is the brightest or darkest part of the
-image whatever its range. In an array of one value, white is at least 1 and black at most 0.
+Draw a scale bar on a numeric array at the specified coordinates. In an array of values from 0
+to 1, white is 1 and black is 0. In any other array, white is the largest finite value and black
+the smallest; if it holds one value only, white is at least 1 and black at most 0.
 
 # Arguments
     img::AbstractArray{<:Real} : Input image (numeric array)

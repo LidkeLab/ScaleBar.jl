@@ -94,7 +94,7 @@ img_with_bar4 = result4.image
 - `position`: Position of the scale bar (`:tl`, `:tr`, `:bl`, `:br`), default: `:br` (bottom-right)
 - `width`: Width of the scale bar in pixels, default: auto-calculated (20% of length, odd, at least 3)
 - `padding`: Padding from the edge of the image in pixels, default: 10
-- `color`: Color of the scale bar (`:white` or `:black`), default: `:white`. In arrays of numbers these are the largest and the smallest finite value of the array; in an array of one value, white is at least 1 and black at most 0
+- `color`: Color of the scale bar (`:white` or `:black`), default: `:white`. In an array of numbers from 0 to 1 these are 1 and 0, in any other array of numbers its largest and smallest finite value
 
 ### Physical Units Method Parameters
 
@@ -169,7 +169,7 @@ scalebar!(img_gray, 0.1, 10; units="μm")
 
 ### Numeric Arrays
 
-Works with raw numeric arrays. White is the largest finite value of the array and black the smallest. In an array of one value, white is at least 1 and black at most 0.
+Works with raw numeric arrays. In an array of values from 0 to 1, white is 1 and black is 0. In any other array, white is the largest finite value and black the smallest; if it holds one value only, white is at least 1 and black at most 0.
 
 ```julia
 # Float64 array (0.0 to 1.0)
@@ -317,7 +317,7 @@ println("Added scale bar: $(result.physical_length) $(result.units) ($(result.pi
 3. The non-mutating `scalebar` function returns a named tuple with the image and scale bar information
 4. You can use destructuring to extract the fields you need: `(; image, physical_length) = scalebar(...)`
 5. Auto-calculated lengths are ~10% of the image width, near a one-digit physical length or a multiple of 5 pixels
-6. In numeric arrays, a white scale bar has the largest finite value of the array and a black one the smallest (at least 1 and at most 0 in an array of one value)
+6. In a numeric array from 0 to 1, a white scale bar is 1 and a black one 0; in any other numeric array they have its largest and smallest finite value
 7. When saving images with scale bars, normalize numeric arrays to [0,1] range if needed
 8. Choose contrasting colors for better visibility (white on dark backgrounds, black on light)
 9. The in-place version (`scalebar!`) modifies the original image, while `scalebar` creates a copy
