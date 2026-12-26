@@ -227,6 +227,85 @@ using Colors
         end
     end
 
+    @testset "Physical length is the length drawn in whole pixels" begin
+        drawn_length(img) = count(any(img .== 1.0; dims=1))
+        img = fill(0.5, 200, 200)
+        img[1, 1:2] .= (0.0, 0.9)
+
+        # 1 unit is within 5% of a whole number of pixels: no warning
+        for pixel_size in (0.065, 0.097, 0.108, 0.13, 0.16)
+            result = @test_logs scalebar(zeros(200, 200), pixel_size; physical_length=1)
+            @test result.pixel_length == drawn_length(result.image) == round(Int, 1 / pixel_size)
+            @test result.physical_length ≈ result.pixel_length * pixel_size
+            @test_logs scalebar!(copy(img), pixel_size, 1)
+        end
+
+        # More than 5% off: the warning gives the length drawn, in place too
+        for (pixel_size, pixels, warning) in ((0.267, 4, r"1\.068 μm long, 7% longer than the 1 μm asked for"),
+                                              (0.4, 2, r"0\.8 μm long, 20% shorter than the 1 μm asked for"),
+                                              (0.65, 2, r"1\.3 μm long, 30% longer than the 1 μm asked for"))
+            result = @test_logs (:warn, warning) scalebar(zeros(200, 200), pixel_size; physical_length=1, units="μm")
+            @test result.pixel_length == drawn_length(result.image) == pixels
+            @test result.physical_length ≈ pixels * pixel_size
+            @test_logs (:warn, warning) scalebar!(copy(img), pixel_size, 1; units="μm")
+        end
+
+        # A whole number of pixels: the length asked for, without floating-point error
+        for (pixel_size, asked) in ((0.1, 0.3), (0.1, 0.7), (0.1f0, 1), (0.01, 0.57))
+            @test scalebar(img, pixel_size; physical_length=asked).physical_length === asked
+        end
+
+        # Automatic: no length was asked for, so no warning, and the length returned is the one drawn
+        for pixel_size in (0.065, 0.1, 0.13, 0.16, 0.65), width in (40, 64, 128, 512)
+            result = @test_logs scalebar(zeros(100, width), pixel_size)
+            @test result.pixel_length == drawn_length(result.image)
+            @test result.physical_length ≈ result.pixel_length * pixel_size
+        end
+    end
+
+    @testset "White and black in gray and color images as read from files" begin
+        FixedPointNumbers = parentmodule(eltype(RGB(1, 1, 1)))
+        (; N0f8, N0f16) = FixedPointNumbers
+        for T in (Gray{N0f8}, Gray{N0f16}, GrayA{N0f8}, GrayA{N0f16}, Gray{Bool}, Gray{Float32},
+                  RGB{N0f8}, RGB{N0f16}, RGBA{N0f8}, RGBA{N0f16}, HSV{Float32})
+            img = fill(convert(T, Gray{Bool}(false)), 100, 200)
+            for (color, value) in ((:white, RGB(1, 1, 1)), (:black, RGB(0, 0, 0)))
+                result = scalebar(img, 0.1; physical_length=2, color=color)
+                @test eltype(result.image) == T
+                @test all(==(value), RGB.(result.image[86:90, 171:190]))
+                img2 = copy(img)
+                scalebar!(img2, 20; color=color)
+                @test img2 == result.image
+            end
+        end
+    end
+
+    @testset "White and black in arrays of numbers" begin
+        ramp = collect(reshape(range(0, 1; length=100 * 200), 100, 200))
+        bar(img; kw...) = scalebar(img; length=20, kw...).image[88, 185]
+
+        for img in (ramp, 1000 .+ 100 .* ramp, 1e-4 .* ramp, -6 .+ 3 .* ramp, Float32.(ramp),
+                    round.(Int, 1000 .* ramp), round.(UInt16, 100 .+ 1000 .* ramp))
+            lo, hi = extrema(img)
+            @test bar(img) === hi
+            @test bar(img; color=:black) === lo
+
+            # NaN and Inf are not brightness
+            eltype(img) <: AbstractFloat || continue
+            img[50, 1:3] .= (NaN, Inf, -Inf)
+            @test bar(img) === hi
+            @test bar(img; color=:black) === lo
+        end
+
+        # An array of one value has no brightest or darkest: the bar still shows where it can
+        for (value, white, black) in ((0.0, 1.0, 0.0), (0.5, 1.0, 0.0), (100.0, 100.0, 0.0), (-5.0, 1.0, -5.0), (NaN, 1.0, 0.0))
+            @test bar(fill(value, 100, 200)) === white
+            @test bar(fill(value, 100, 200); color=:black) === black
+        end
+        @test bar(falses(100, 200)) === true
+        @test bar(trues(100, 200); color=:black) === false
+    end
+
     @testset "Unusual image types" begin
 
         @testset "Int array" begin

@@ -55,6 +55,34 @@ function bar_columns(img, position, length_px, padding)
 end
 
 """
+    physical_bar_length(length_px, pixel_size, wanted)
+
+Physical length of a bar of `length_px` pixels. This is `wanted` as it was given when the two
+agree to one part in a million, so that floating-point error does not reach the result.
+"""
+function physical_bar_length(length_px, pixel_size, wanted)
+    drawn = length_px * pixel_size
+    return isapprox(drawn, wanted; rtol=1e-6) ? wanted : drawn
+end
+
+"""
+    warn_if_rounded(length_px, pixel_size, wanted, units)
+
+Warn when a bar of `length_px` whole pixels is more than 5% longer or shorter than `wanted`.
+"""
+function warn_if_rounded(length_px, pixel_size, wanted, units)
+    drawn = length_px * pixel_size
+    off = drawn / wanted - 1
+    abs(off) > 0.05 || return nothing
+    
+    unit = isempty(units) ? "" : " " * units
+    @warn "The scale bar is $(round(float(drawn); sigdigits=4))$unit long, $(round(Int, 100 * abs(off)))% " *
+          "$(off > 0 ? "longer" : "shorter") than the $wanted$unit asked for: it is drawn in whole pixels, " *
+          "here $length_px of $pixel_size$unit"
+    return nothing
+end
+
+"""
     get_bar_coordinates(img, position, length_px, width_px, padding)
 
 Calculate the coordinates for placing a scale bar on an image.
@@ -141,11 +169,12 @@ Draw a scale bar on an image at the specified coordinates.
 function draw_bar!(img::AbstractArray{<:Colorant}, coords, color)
     row_start, row_end, col_start, col_end = coords
     
-    # Convert symbol to RGB value
+    # Convert symbol to RGB value. Whole numbers, because the gray value of RGB(1.0, 1.0, 1.0)
+    # rounds to just above 1, which the gray types of image files cannot hold
     if color == :white
-        rgb_value = RGB(1.0, 1.0, 1.0)
+        rgb_value = RGB(1, 1, 1)
     elseif color == :black
-        rgb_value = RGB(0.0, 0.0, 0.0)
+        rgb_value = RGB(0, 0, 0)
     else
         throw(ArgumentError("Unsupported color: $color. Supported colors are :white and :black"))
     end
@@ -157,11 +186,24 @@ function draw_bar!(img::AbstractArray{<:Colorant}, coords, color)
 end
 
 """
+    value_range(img)
+
+Smallest and largest finite value of a numeric array. An array of one value has no darkest and
+brightest, so its range is widened to include 0 and 1; without a finite value it is 0 to 1.
+"""
+function value_range(img::AbstractArray{T}) where {T<:Real}
+    finite = Iterators.filter(isfinite, img)
+    isempty(finite) && return zero(T), one(T)
+    lo, hi = extrema(finite)
+    return lo == hi ? (min(lo, zero(lo)), max(hi, one(hi))) : (lo, hi)
+end
+
+"""
     draw_bar!(img, coords, color)
 
-Draw a scale bar on a numeric array at the specified coordinates.
-For numeric arrays (Float64, etc.), uses 1.0 for white and 0.0 for black.
-If the array has values > 1.0, uses the maximum value for white.
+Draw a scale bar on a numeric array at the specified coordinates. White is the largest finite
+value of the array and black the smallest, so the bar is the brightest or darkest part of the
+image whatever its range. In an array of one value, white is at least 1 and black at most 0.
 
 # Arguments
     img::AbstractArray{<:Real} : Input image (numeric array)
@@ -174,24 +216,14 @@ If the array has values > 1.0, uses the maximum value for white.
 function draw_bar!(img::AbstractArray{<:Real}, coords, color)
     row_start, row_end, col_start, col_end = coords
     
-    # Find the maximum value in the array for scaling
-    max_val = maximum(img)
-    
-    # Convert symbol to numeric value, using max_val for white if values > 1.0
-    if color == :white
-        if max_val > 1.0
-            value = max_val
-        else
-            value = 1.0
-        end
-    elseif color == :black
-        value = 0.0
-    else
+    if !(color in (:white, :black))
         throw(ArgumentError("Unsupported color: $color. Supported colors are :white and :black"))
     end
     
+    darkest, brightest = value_range(img)
+    
     # Draw the scale bar
-    img[row_start:row_end, col_start:col_end] .= value
+    img[row_start:row_end, col_start:col_end] .= color == :white ? brightest : darkest
     
     return nothing
 end

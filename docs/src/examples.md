@@ -11,8 +11,8 @@ When working with microscopy images where you know the physical size of each pix
 ```julia
 using Colors, ScaleBar
 
-# Create a test image (or load your own)
-img = RGB.(ones(512, 512))
+# Create a gray test image (or load your own)
+img = RGB.(fill(0.5, 512, 512))
 
 # Add a scale bar representing 10μm (assuming 0.1μm per pixel)
 scalebar!(img, 0.1, 10; units="μm")
@@ -84,7 +84,7 @@ pixel_size = 0.05  # μm per pixel
 scalebar!(img, pixel_size, 10;  # 10μm scale bar
     position=:br,        # Bottom right
     color=:white,        # White color
-    units="μm"           # Units displayed in output
+    units="μm"           # Unit of both lengths, named in warnings
 )
 
 # Save the result
@@ -132,9 +132,9 @@ The non-mutating `scalebar` function returns a named tuple with the image and in
 # Physical units version
 result = scalebar(img, 0.1; physical_length=10, units="μm")
 new_img = result.image                  # The new image with a scale bar
-physical_length = result.physical_length # The physical length of the scale bar
+physical_length = result.physical_length # The physical length of the bar that was drawn
 pixel_length = result.pixel_length      # The length in pixels
-units = result.units                    # The units used
+units = result.units                    # The units given
 
 # Using destructuring for cleaner code
 (; image, physical_length, pixel_length, units) = scalebar(img, 0.1; physical_length=5, units="μm")
@@ -182,6 +182,6 @@ add_consistent_scalebar(
     5,                   # 5μm scale bar
     position=:br,        # bottom right
     color=:white,        # white color
-    units="μm"           # show units
+    units="μm"           # unit of both lengths
 )
 ```
