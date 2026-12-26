@@ -23,6 +23,7 @@ Or access the complete API documentation programmatically:
 module ScaleBar
 
 using Colors
+using Colors.FixedPointNumbers: FixedPoint
 
 include("core.jl")
 include("interface.jl")

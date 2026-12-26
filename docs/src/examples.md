@@ -25,8 +25,8 @@ When you just need a scale bar of a specific pixel length:
 ```julia
 using Colors, ScaleBar
 
-# Create a test image
-img = RGB.(ones(512, 512))
+# Create a gray test image
+img = RGB.(fill(0.5, 512, 512))
 
 # Add a 50-pixel scale bar
 result = scalebar(img; length=50, color=:black)

@@ -92,9 +92,9 @@ img_with_bar4 = result4.image
 
 - `img`: Input image (Any `AbstractArray` type, including RGB or grayscale images)
 - `position`: Position of the scale bar (`:tl`, `:tr`, `:bl`, `:br`), default: `:br` (bottom-right)
-- `width`: Width of the scale bar in pixels, default: auto-calculated (20% of length, odd number)
+- `width`: Width of the scale bar in pixels, default: auto-calculated (20% of length, odd, at least 3)
 - `padding`: Padding from the edge of the image in pixels, default: 10
-- `color`: Color of the scale bar (`:white` or `:black`), default: `:white`. In arrays of numbers these are the largest and the smallest finite value of the image
+- `color`: Color of the scale bar (`:white` or `:black`), default: `:white`. In arrays of numbers these are the largest and the smallest finite value of the array; in an array of one value, white is at least 1 and black at most 0
 
 ### Physical Units Method Parameters
 
@@ -147,7 +147,7 @@ When dimensions are not explicitly provided, ScaleBar.jl uses smart defaults:
 - **Auto Bar Length**: ~10% of the image width
   - For physical units: The whole pixels nearest to a one-digit length
   - For pixel units: Rounded to nearest multiple of 5
-- **Auto Bar Width**: 20% of length, ensured to be an odd number for symmetry
+- **Auto Bar Width**: 20% of length, made odd for symmetry, at least 3 pixels
 
 ## Working with Different Image Types
 
@@ -169,7 +169,7 @@ scalebar!(img_gray, 0.1, 10; units="μm")
 
 ### Numeric Arrays
 
-Works with raw numeric arrays. White is the largest finite value of the array and black the smallest:
+Works with raw numeric arrays. White is the largest finite value of the array and black the smallest. In an array of one value, white is at least 1 and black at most 0.
 
 ```julia
 # Float64 array (0.0 to 1.0)
@@ -191,9 +191,6 @@ using Colors, ScaleBar
 # Create a test image
 img = RGB.(fill(0.5, 512, 512))
 
-# In-place with required length
-scalebar!(img, 0.1, 10; units="μm")
-
 # Non-destructive with auto-calculated length
 result1 = scalebar(img, 0.1; units="μm")
 img_with_bar1 = result1.image
@@ -205,6 +202,9 @@ result2 = scalebar(img, 0.1; physical_length=10, units="μm")
 img_with_bar2 = result2.image
 # Access properties or use destructuring syntax
 (; image, physical_length, pixel_length, units) = result2
+
+# In-place with required length
+scalebar!(img, 0.1, 10; units="μm")
 ```
 
 ### Adding a Scale Bar with Pixel Dimensions
@@ -317,7 +317,7 @@ println("Added scale bar: $(result.physical_length) $(result.units) ($(result.pi
 3. The non-mutating `scalebar` function returns a named tuple with the image and scale bar information
 4. You can use destructuring to extract the fields you need: `(; image, physical_length) = scalebar(...)`
 5. Auto-calculated lengths are ~10% of the image width, near a one-digit physical length or a multiple of 5 pixels
-6. In numeric arrays, a white scale bar has the largest finite value of the array and a black one the smallest
+6. In numeric arrays, a white scale bar has the largest finite value of the array and a black one the smallest (at least 1 and at most 0 in an array of one value)
 7. When saving images with scale bars, normalize numeric arrays to [0,1] range if needed
 8. Choose contrasting colors for better visibility (white on dark backgrounds, black on light)
 9. The in-place version (`scalebar!`) modifies the original image, while `scalebar` creates a copy

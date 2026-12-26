@@ -232,8 +232,8 @@ using Colors
         img = fill(0.5, 200, 200)
         img[1, 1:2] .= (0.0, 0.9)
 
-        # 1 unit is within 5% of a whole number of pixels: no warning
-        for pixel_size in (0.065, 0.097, 0.108, 0.13, 0.16)
+        # 1 unit is within 5% of a whole number of pixels, or exactly 5% off: no warning
+        for pixel_size in (0.065, 0.097, 0.108, 0.13, 0.16, 0.19, 0.21, 0.19f0, 0.21f0)
             result = @test_logs scalebar(zeros(200, 200), pixel_size; physical_length=1)
             @test result.pixel_length == drawn_length(result.image) == round(Int, 1 / pixel_size)
             @test result.physical_length ≈ result.pixel_length * pixel_size
@@ -250,10 +250,22 @@ using Colors
             @test_logs (:warn, warning) scalebar!(copy(img), pixel_size, 1; units="μm")
         end
 
-        # A whole number of pixels: the length asked for, without floating-point error
+        # A whole number of pixels: the length asked for, as it was given
         for (pixel_size, asked) in ((0.1, 0.3), (0.1, 0.7), (0.1f0, 1), (0.01, 0.57))
-            @test scalebar(img, pixel_size; physical_length=asked).physical_length === asked
+            result = @test_logs scalebar(img, pixel_size; physical_length=asked)
+            @test result.physical_length === asked
         end
+
+        # No floating-point noise in a length that may become a label
+        @test scalebar(img, 1.3; physical_length=30).physical_length === 29.9
+        @test scalebar(zeros(100, 300), 0.01).physical_length === 0.3
+
+        # Unsigned rational pixel sizes: 3 pixels of 3/10 against 1
+        @test_logs (:warn, r"0\.9 long, 10% shorter than the 1 asked for") scalebar!(copy(img), UInt(3)//UInt(10), 1)
+
+        # Cut at the edge, by however little: the length drawn
+        result = @test_logs (:warn, r"cut") scalebar(zeros(1, 1_000_000), 1; physical_length=1_000_001, width=1, padding=0)
+        @test result.physical_length === result.pixel_length === 1_000_000
 
         # Automatic: no length was asked for, so no warning, and the length returned is the one drawn
         for pixel_size in (0.065, 0.1, 0.13, 0.16, 0.65), width in (40, 64, 128, 512)
@@ -261,21 +273,27 @@ using Colors
             @test result.pixel_length == drawn_length(result.image)
             @test result.physical_length ≈ result.pixel_length * pixel_size
         end
+        for (pixel_size, width, pixels) in ((0.065, 40, 5), (0.108, 512, 56), (0.16, 64, 6), (0.65, 512, 46))
+            @test scalebar(zeros(100, width), pixel_size).pixel_length === pixels
+        end
+        @test scalebar(zeros(100, 200), 0.65; physical_length=5, padding=UInt(10)).pixel_length === 8
     end
 
     @testset "White and black in gray and color images as read from files" begin
-        FixedPointNumbers = parentmodule(eltype(RGB(1, 1, 1)))
-        (; N0f8, N0f16) = FixedPointNumbers
-        for T in (Gray{N0f8}, Gray{N0f16}, GrayA{N0f8}, GrayA{N0f16}, Gray{Bool}, Gray{Float32},
-                  RGB{N0f8}, RGB{N0f16}, RGBA{N0f8}, RGBA{N0f16}, HSV{Float32})
-            img = fill(convert(T, Gray{Bool}(false)), 100, 200)
-            for (color, value) in ((:white, RGB(1, 1, 1)), (:black, RGB(0, 0, 0)))
+        N0f8, N0f16 = Colors.FixedPointNumbers.N0f8, Colors.FixedPointNumbers.N0f16
+        Q0f15 = Colors.FixedPointNumbers.Q0f15  # signed 16-bit files; its largest value is just below 1
+        for T in (Gray{N0f8}, Gray{N0f16}, GrayA{N0f8}, GrayA{N0f16}, Gray{Bool}, Gray{Float32}, Gray{Q0f15},
+                  RGB{N0f8}, RGB{N0f16}, RGBA{N0f8}, RGBA{N0f16}, RGB{Q0f15}, HSV{Float32})
+            white = convert(T, eltype(T) == Q0f15 ? Gray(typemax(Q0f15)) : Gray{Bool}(true))
+            black = convert(T, Gray(zero(eltype(T))))
+            for (color, value, background) in ((:white, white, black), (:black, black, white))
+                img = fill(background, 100, 200)
                 result = scalebar(img, 0.1; physical_length=2, color=color)
                 @test eltype(result.image) == T
-                @test all(==(value), RGB.(result.image[86:90, 171:190]))
-                img2 = copy(img)
-                scalebar!(img2, 20; color=color)
-                @test img2 == result.image
+                @test all(==(value), result.image[86:90, 171:190])
+                @test count(==(value), result.image) == 5 * 20
+                scalebar!(img, 20; color=color)
+                @test img == result.image
             end
         end
     end
@@ -302,8 +320,16 @@ using Colors
             @test bar(fill(value, 100, 200)) === white
             @test bar(fill(value, 100, 200); color=:black) === black
         end
+        @test bar(fill!(Matrix{Union{Float32, Float64}}(undef, 100, 200), NaN)) === 1.0
         @test bar(falses(100, 200)) === true
         @test bar(trues(100, 200); color=:black) === false
+
+        # Arrays that allow no loop over their elements, as on a GPU
+        for (color, value) in ((:white, 1.0), (:black, 0.0))
+            img = NoScalarRead(copy(ramp))
+            scalebar!(img, 20; color=color)
+            @test img.data[88, 185] === value
+        end
     end
 
     @testset "Unusual image types" begin

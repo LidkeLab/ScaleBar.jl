@@ -174,3 +174,16 @@ function get_bar_position(bar_coordinates::Matrix{Int}, image::Array)
     sym_position = Symbol(str_position)
     return sym_position
 end
+
+"""
+    NoScalarRead(data)
+
+A matrix that can be written and reduced but not read element by element, like one on a GPU.
+"""
+struct NoScalarRead{T} <: AbstractMatrix{T}
+    data::Matrix{T}
+end
+Base.size(img::NoScalarRead) = size(img.data)
+Base.getindex(::NoScalarRead, ::Int...) = error("scalar indexing is disallowed")
+Base.setindex!(img::NoScalarRead, value, i::Int...) = setindex!(img.data, value, i...)
+Base.mapreduce(f, op, img::NoScalarRead; kwargs...) = mapreduce(f, op, img.data; kwargs...)

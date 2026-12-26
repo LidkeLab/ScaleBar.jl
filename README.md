@@ -36,9 +36,6 @@ using Colors, ScaleBar
 # Create a test image with gray background for better visibility
 img = RGB.(fill(0.5, 512, 512))
 
-# In-place with required length
-scalebar!(img, 0.1, 10; units="μm")
-
 # Non-destructive with auto-calculated length
 result = scalebar(img, 0.1; units="μm")
 img_with_bar1 = result.image
@@ -50,6 +47,9 @@ result = scalebar(img, 0.1; physical_length=10, units="μm")
 img_with_bar2 = result.image
 # Or use destructuring
 (; image, physical_length, pixel_length, units) = result
+
+# In-place with required length
+scalebar!(img, 0.1, 10; units="μm")
 ```
 
 ### Adding a Scale Bar with Pixel Dimensions
@@ -182,6 +182,6 @@ scalebar(img;
 5. A bar too long for the image is cut at the image edge, with a warning; the lengths returned are then those of the bar that was drawn
 6. You can use destructuring to extract the fields you need: `(; image, physical_length) = scalebar(...)`
 7. Auto-calculated lengths are ~10% of the image width: in physical units the whole pixels nearest to a one-digit length, in pixels a multiple of 5. In pixels, an image of 25 pixels or fewer across needs an explicit `length`
-8. In arrays of numbers, white is the largest finite value of the image and black the smallest. In images of gray or color pixels they are full white and full black
+8. In arrays of numbers, white is the largest finite value of the array and black the smallest; in an array of one value, white is at least 1 and black at most 0. In images of gray or color pixels they are full white and full black
 9. Choose contrasting colors for better visibility (white on dark backgrounds, black on light)
 

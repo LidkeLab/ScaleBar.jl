@@ -13,7 +13,8 @@ Add a scale bar to an image in-place, using physical units.
     width::Integer : Width of the scale bar in pixels, default: auto-calculated
     padding::Integer : Padding from the edge of the image in pixels, default: 10
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`. In an
-        array of numbers these are the largest and the smallest finite value of the image
+        array of numbers these are the largest and the smallest finite value of the array; in an
+        array of one value, white is at least 1 and black at most 0
     units::String : Name of the unit of `pixel_size` and `physical_length` (e.g., "nm", "μm"), used
         in warnings, default: "". Both lengths must be in this unit: nothing is converted
 
@@ -98,7 +99,8 @@ Add a scale bar to an image in-place, specifying dimensions in pixels.
     width::Integer : Width of the scale bar in pixels, default: auto-calculated
     padding::Integer : Padding from the edge of the image in pixels, default: 10
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`. In an
-        array of numbers these are the largest and the smallest finite value of the image
+        array of numbers these are the largest and the smallest finite value of the array; in an
+        array of one value, white is at least 1 and black at most 0
 
 # Returns
     Nothing, modifies img in-place. A bar too long for the image is cut at the image edge, and
@@ -166,7 +168,8 @@ Create a new image with a scale bar, using physical units.
     width::Union{Integer, Nothing} : Width of the scale bar in pixels, default: auto-calculated
     padding::Integer : Padding from the edge of the image in pixels, default: 10
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`. In an
-        array of numbers these are the largest and the smallest finite value of the image
+        array of numbers these are the largest and the smallest finite value of the array; in an
+        array of one value, white is at least 1 and black at most 0
     units::String : Name of the unit of `pixel_size` and `physical_length` (e.g., "nm", "μm"),
         returned with the result, default: "". Both lengths must be in this unit: nothing is
         converted, and no text is drawn on the image
@@ -218,9 +221,6 @@ function scalebar(
     # Create a copy of the input image
     img_copy = copy(img)
 
-    # Determine the physical length of the scale bar
-    bar_physical_length = physical_length
-    
     if isnothing(physical_length)
         # Calculate default length: 10% of the image width in physical units
         img_width = size(img, 2)
@@ -230,28 +230,30 @@ function scalebar(
         magnitude = 10^floor(log10(bar_physical_length))
         bar_physical_length = round(bar_physical_length / magnitude) * magnitude
         
-        # Take the whole pixels nearest to it, as no particular length was asked for
+        # Draw the nearest whole pixels. No length was asked for, so there is none to warn about
         length_px = round(Int, bar_physical_length / pixel_size)
-        bar_physical_length = physical_bar_length(length_px, pixel_size, bar_physical_length)
+        bar_physical_length = tidy(bar_physical_length)
+        scalebar!(img_copy, length_px; position=position, width=width, padding=padding, color=color)
+    else
+        bar_physical_length = physical_length
+        scalebar!(
+            img_copy,
+            pixel_size,
+            physical_length;
+            position=position,
+            width=width,
+            padding=padding,
+            color=color,
+            units=units
+        )
+        length_px = round(Int, physical_length / pixel_size)
     end
     
-    # Add the scale bar to the copy
-    scalebar!(
-        img_copy,
-        pixel_size,
-        bar_physical_length;
-        position=position,
-        width=width,
-        padding=padding,
-        color=color,
-        units=units
-    )
-    
     # Report the length that was drawn: whole pixels, cut at the image edge
-    length_px = round(Int, bar_physical_length / pixel_size)
     col_start, col_end = bar_columns(img, position, length_px, padding)
-    bar_pixel_length = col_end - col_start + 1
-    bar_physical_length = physical_bar_length(bar_pixel_length, pixel_size, bar_physical_length)
+    bar_pixel_length = Int(col_end - col_start + 1)
+    bar_physical_length = bar_pixel_length < length_px ? tidy(bar_pixel_length * pixel_size) :
+                          physical_bar_length(length_px, pixel_size, bar_physical_length)
     
     # Return a named tuple with the image and scale bar info
     return (
@@ -277,7 +279,8 @@ Create a new image with a scale bar, specifying dimensions in pixels.
     width::Union{Integer, Nothing} : Width of the scale bar in pixels, default: auto-calculated
     padding::Integer : Padding from the edge of the image in pixels, default: 10
     color::Symbol : Color of the scale bar (`:white` or `:black`), default: `:white`. In an
-        array of numbers these are the largest and the smallest finite value of the image
+        array of numbers these are the largest and the smallest finite value of the array; in an
+        array of one value, white is at least 1 and black at most 0
 
 # Returns
     A named tuple containing:

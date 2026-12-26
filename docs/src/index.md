@@ -65,14 +65,14 @@ scalebar!(img_gray, 0.1, 10; units="μm")
 
 ### Arrays of Numbers
 
-In an array of numbers, a white bar takes the largest finite value of the array and a black bar the smallest, so the bar is the brightest or darkest part of the image whatever its range:
+In an array of numbers, a white bar takes the largest finite value of the array and a black bar the smallest, so the bar is the brightest or darkest part of the image whatever its range. In an array of one value, white is at least 1 and black at most 0.
 
 ```julia
 # Float64 array with values between 0 and 100
 img_float = rand(512, 512) * 100.0
 scalebar!(img_float, 0.1, 10; units="μm")
 # The bar has the value maximum(img_float)
-# When saving to images, normalize to [0,1] range (e.g., img ./= maximum(img))
+# When saving to images, normalize to [0,1] range (e.g., img_float ./= maximum(img_float))
 ```
 
 ## Positioning
